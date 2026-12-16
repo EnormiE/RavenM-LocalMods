@@ -623,7 +623,7 @@ namespace RavenM
 
             // AKA Tilde Key.
             if (Input.GetKeyDown(PlaceMarkerKeybind)
-                && GameManager.instance != null && GameManager.IsIngame()
+                && GameManager.instance != null && GameManager.IsIngame(out _)
                 && !ActorManager.instance.player.dead
                 && ActorManager.instance.player.activeWeapon != null)
             {
@@ -1620,13 +1620,11 @@ namespace RavenM
                                 break;
                             case PacketType.GameStateUpdate:
                                 {
-                                    switch (GameModeBase.activeGameMode.gameModeType)
+                                    switch (GameModeBase.activeGameMode)
                                     {
-                                        case GameModeType.Battalion:
+                                        case BattleMode battleObj:
                                             {
                                                 var gameUpdatePacket = dataStream.ReadBattleStatePacket();
-
-                                                var battleObj = GameModeBase.activeGameMode as BattleMode;
 
                                                 var currentBattalions = (int[])typeof(BattleMode).GetField("remainingBattalions", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(battleObj);
 
@@ -1652,7 +1650,7 @@ namespace RavenM
                                                 }
                                             }
                                             break;
-                                        case GameModeType.Domination:
+                                        case DominationMode _:
                                             {
                                                 var gameUpdatePacket = dataStream.ReadDominationStatePacket();
 
@@ -1697,7 +1695,7 @@ namespace RavenM
                                                 }
                                             }
                                             break;
-                                        case GameModeType.PointMatch:
+                                        case PointMatch _:
                                             {
                                                 var gameUpdatePacket = dataStream.ReadPointMatchStatePacket();
 
@@ -1715,7 +1713,7 @@ namespace RavenM
                                                 typeof(PointMatch).GetMethod("AddScore", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(pointMatchObj, new object[] { 0, 0 });
                                             }
                                             break;
-                                        case GameModeType.Skirmish:
+                                        case SkirmishMode _:
                                             {
                                                 var gameUpdatePacket = dataStream.ReadSkirmishStatePacket();
 
@@ -1749,11 +1747,9 @@ namespace RavenM
                                                 }
                                             }
                                             break;
-                                        case GameModeType.SpecOps:
+                                        case SpecOpsMode specOpsObj:
                                             {
                                                 var gameUpdatePacket = dataStream.ReadSpecOpsStatePacket();
-
-                                                var specOpsObj = GameModeBase.activeGameMode as SpecOpsMode;
 
                                                 for (int i = 0; i < gameUpdatePacket.SpawnPointOwners.Length; i++)
                                                 {
@@ -1848,7 +1844,7 @@ namespace RavenM
                                                 }
                                             }
                                             break;
-                                        case GameModeType.Haunted:
+                                        case SpookOpsMode:
                                             {
                                                 var gameUpdatePacket = dataStream.ReadHauntedStatePacket();
 
@@ -1909,7 +1905,7 @@ namespace RavenM
                                 {
                                     var flarePacket = dataStream.ReadFireFlarePacket();
 
-                                    if (GameModeBase.activeGameMode.gameModeType != GameModeType.SpecOps)
+                                    if (!(GameModeBase.activeGameMode is SpecOpsMode specOpsObj))
                                     {
                                         Plugin.logger.LogError("Attempted to fire flare while not in spec ops.");
                                         break;
@@ -1918,7 +1914,6 @@ namespace RavenM
                                     var actor = ClientActors[flarePacket.Actor];
                                     var spawn = ActorManager.instance.spawnPoints[flarePacket.Spawn];
 
-                                    var specOpsObj = GameModeBase.activeGameMode as SpecOpsMode;
                                     specOpsObj.FireFlare(actor, spawn);
                                 }
                                 break;
@@ -2218,7 +2213,7 @@ namespace RavenM
                                             var destructible = destructibles[i];
 
                                             if (!destructible.isDead && destructiblePacket.States[i])
-                                                destructible.Shatter();
+                                                destructible.Shatter(null);
                                         }
                                     }
                                 }
@@ -2233,7 +2228,7 @@ namespace RavenM
                                     if (destructible == null || destructible.isDead)
                                         break;
 
-                                    destructible.Shatter();
+                                    destructible.Shatter(null);
                                 }
                                 break;
                             case PacketType.ChatCommand:
@@ -2432,9 +2427,9 @@ namespace RavenM
 
             byte[] data = null;
 
-            switch (GameModeBase.activeGameMode.gameModeType)
+            switch (GameModeBase.activeGameMode)
             {
-                case GameModeType.Battalion:
+                case BattleMode:
                     {
                         var battleObj = GameModeBase.activeGameMode as BattleMode;
 
@@ -2459,7 +2454,7 @@ namespace RavenM
                         data = memoryStream.ToArray();
                     }
                     break;
-                case GameModeType.Domination:
+                case DominationMode _:
                     {
                         var dominationObj = GameModeBase.activeGameMode as DominationMode;
 
@@ -2493,7 +2488,7 @@ namespace RavenM
                         data = memoryStream.ToArray();
                     }
                     break;
-                case GameModeType.PointMatch:
+                case PointMatch _:
                     {
                         var pointMatchObj = GameModeBase.activeGameMode as PointMatch;
 
@@ -2518,7 +2513,7 @@ namespace RavenM
                         data = memoryStream.ToArray();
                     }
                     break;
-                case GameModeType.Skirmish:
+                case SkirmishMode _:
                     {
                         var skirmishObj = GameModeBase.activeGameMode as SkirmishMode;
 
@@ -2545,10 +2540,8 @@ namespace RavenM
                         data = memoryStream.ToArray();
                     }
                     break;
-                case GameModeType.SpecOps:
+                case SpecOpsMode specOpsObj:
                     {
-                        var specOpsObj = GameModeBase.activeGameMode as SpecOpsMode;
-
                         var gamePacket = new SpecOpsStatePacket
                         {
                             AttackerSpawn = specOpsObj.attackerSpawnPosition,
@@ -2614,7 +2607,7 @@ namespace RavenM
                         data = memoryStream.ToArray();
                     }
                     break;
-                case GameModeType.Haunted:
+                case SpookOpsMode _:
                     {
                         var hauntedObj = GameModeBase.activeGameMode as SpookOpsMode;
 
