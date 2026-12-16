@@ -141,9 +141,11 @@ namespace RavenM
 
             if (_isInGame && !_isInLobby)
             {
-                var dropdown = InstantActionMaps.instance.gameModeDropdown;
-                _gameMode = dropdown.options[dropdown.value].text;
-                UpdateActivity(Discord, Activities.InSinglePlayerGame, true ,_gameMode);
+                if (InstantActionConfigMenu.instance != null && InstantActionConfigMenu.instance.selectedGameMode != null)
+                {
+                    _gameMode = InstantActionConfigMenu.instance.selectedGameMode.name;
+                }
+                UpdateActivity(Discord, Activities.InSinglePlayerGame, true, _gameMode);
             }
             else if (_isInLobby)
             {
@@ -152,9 +154,11 @@ namespace RavenM
 
                 if (!_isInGame) // Waiting in Lobby
                 {
-                    var dropdown = InstantActionMaps.instance.gameModeDropdown;
-                    _gameMode = dropdown.options[dropdown.value].text;
-                    UpdateActivity(Discord, Activities.InLobby, false ,_gameMode, currentLobbyMembers, currentLobbyMemberCap, LobbySystem.instance.ActualLobbyID.ToString());
+                    if (InstantActionConfigMenu.instance != null && InstantActionConfigMenu.instance.selectedGameMode != null)
+                    {
+                        _gameMode = InstantActionConfigMenu.instance.selectedGameMode.name;
+                    }
+                    UpdateActivity(Discord, Activities.InLobby, false, _gameMode, currentLobbyMembers, currentLobbyMemberCap, LobbySystem.instance.ActualLobbyID.ToString());
                 }
                 else // Playing in a Lobby
                 {
