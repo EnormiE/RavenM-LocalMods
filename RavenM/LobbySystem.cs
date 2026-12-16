@@ -211,7 +211,7 @@ namespace RavenM
         }
     }
 
-    [HarmonyPatch(typeof(InstantActionMaps), "SetupSkinList")]
+[HarmonyPatch(typeof(SkinPicker), "OnEnable")]
     public class SkinListPatch
     {
         static void Prefix() => ModManager.instance.actorSkins.Sort((x, y) => x.name.CompareTo(y.name));
@@ -222,12 +222,7 @@ namespace RavenM
     {
         static void Postfix()
         {
-            if (InstantActionMaps.instance != null)
-            {
-                // We need to update the skin dropdown with the new mods.
-                typeof(InstantActionMaps).GetMethod("SetupSkinList", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(InstantActionMaps.instance, null);
-            }
-
+            ModManager.instance.actorSkins.Sort((x, y) => x.name.CompareTo(y.name));
             ModManager.instance.ContentChanged();
 
             // Sort vehicles
@@ -613,12 +608,14 @@ namespace RavenM
             }
         }
 
-        private void StartAsClient()
+private void StartAsClient()
         {
             ReadyToPlay = true;
-            //No initial bots! Many errors otherwise!
-            InstantActionMaps.instance.botNumberField.text = "0";
-            InstantActionMaps.instance.StartGame();
+            // No initial bots! Many errors otherwise!
+            var menu = InstantActionConfigMenu.instance;
+            ((TMPro.TMP_InputField)AccessTools.Field(typeof(InstantActionConfigMenu), "botAmountEagleIF").GetValue(menu)).text = "0";
+            ((TMPro.TMP_InputField)AccessTools.Field(typeof(InstantActionConfigMenu), "botAmountRavenIF").GetValue(menu)).text = "0";
+            menu.StartGame();
         }
 
         private void OnLobbyList(LobbyMatchList_t pCallback)
@@ -636,7 +633,7 @@ namespace RavenM
 
         private void Update()
         {
-            if (GameManager.instance == null || GameManager.IsIngame() || GameManager.IsInLoadingScreen())
+            if (GameManager.instance == null || GameManager.IsIngame(out _) || GameManager.IsInLoadingScreen())
                 return;
 
             if (Input.GetKeyDown(KeyCode.M) && !InLobby)
@@ -670,35 +667,46 @@ namespace RavenM
             // the former at least has visual input for the non-host clients,
             // which is also important.
             // InstantActionMaps.instance.gameModeDropdown.value = 0;
-            int customMapOptionIndex = (int)typeof(InstantActionMaps).GetField("customMapOptionIndex", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(InstantActionMaps.instance);
-            var entries = (List<InstantActionMaps.MapEntry>)typeof(InstantActionMaps).GetField("entries", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(InstantActionMaps.instance);
+var menu = InstantActionConfigMenu.instance;
+            if (menu == null)
+                return;
+
+            var playerTeamDD = (TMPro.TMP_Dropdown)AccessTools.Field(typeof(InstantActionConfigMenu), "playerTeamDD").GetValue(menu);
+            var nightToggle = (UnityEngine.UI.Toggle)AccessTools.Field(typeof(InstantActionConfigMenu), "nightToggle").GetValue(menu);
+            var configFlagsToggle = (UnityEngine.UI.Toggle)AccessTools.Field(typeof(InstantActionConfigMenu), "configFlagsToggle").GetValue(menu);
+            var botAmountEagleIF = (TMPro.TMP_InputField)AccessTools.Field(typeof(InstantActionConfigMenu), "botAmountEagleIF").GetValue(menu);
+            var botAmountRavenIF = (TMPro.TMP_InputField)AccessTools.Field(typeof(InstantActionConfigMenu), "botAmountRavenIF").GetValue(menu);
+            var respawnTimeIF = (TMPro.TMP_InputField)AccessTools.Field(typeof(InstantActionConfigMenu), "respawnTimeIF").GetValue(menu);
+            var gameLengthDD = (TMPro.TMP_Dropdown)AccessTools.Field(typeof(InstantActionConfigMenu), "gameLengthDD").GetValue(menu);
+            var selectedMapField = AccessTools.Field(typeof(InstantActionConfigMenu), "selectedMap");
+
             // Don't allow spectator.
-            if (InstantActionMaps.instance.teamDropdown.value == 2)
+            if (playerTeamDD.value == 2)
             {
-                InstantActionMaps.instance.teamDropdown.value = 0;
+                playerTeamDD.value = 0;
             }
-            SetLobbyMemberDataDedup("team", InstantActionMaps.instance.teamDropdown.value == 0 ? "<color=blue>E</color>" : "<color=red>R</color>");
-            
+            SetLobbyMemberDataDedup("team", playerTeamDD.value == 0 ? "<color=blue>E</color>" : "<color=red>R</color>");
+
             if (IsLobbyOwner)
             {
-                SetLobbyDataDedup("gameMode", InstantActionMaps.instance.gameModeDropdown.value.ToString());
-                SetLobbyDataDedup("nightMode", InstantActionMaps.instance.nightToggle.isOn.ToString());
-                SetLobbyDataDedup("playerHasAllWeapons", InstantActionMaps.instance.playerHasAllWeaponsToggle.isOn.ToString());
-                SetLobbyDataDedup("reverseMode", InstantActionMaps.instance.reverseToggle.isOn.ToString());
-                SetLobbyDataDedup("botNumberField", InstantActionMaps.instance.botNumberField.text);
-                SetLobbyDataDedup("balance", InstantActionMaps.instance.balanceSlider.value.ToString(CultureInfo.InvariantCulture));
-                SetLobbyDataDedup("respawnTime", InstantActionMaps.instance.respawnTimeField.text);
-                SetLobbyDataDedup("gameLength", InstantActionMaps.instance.gameLengthDropdown.value.ToString());
-                SetLobbyDataDedup("loadedLevelEntry", InstantActionMaps.instance.mapDropdown.value.ToString());
-                // For SpecOps.
-                if (InstantActionMaps.instance.gameModeDropdown.value == 1)
+                SetLobbyDataDedup("gameMode", menu.selectedGameMode != null ? menu.selectedGameMode.name : "Battle");
+                SetLobbyDataDedup("nightMode", nightToggle.isOn.ToString());
+                SetLobbyDataDedup("botEagle", botAmountEagleIF.text);
+                SetLobbyDataDedup("botRaven", botAmountRavenIF.text);
+                SetLobbyDataDedup("respawnTime", respawnTimeIF.text);
+                SetLobbyDataDedup("gameLength", gameLengthDD.value.ToString());
+
+                var selectedMap = (MapEntryData)selectedMapField.GetValue(menu);
+                if (selectedMap != null)
                 {
-                    SetLobbyDataDedup("team", InstantActionMaps.instance.teamDropdown.value.ToString());
+                    SetLobbyDataDedup("mapScene", selectedMap.sceneName);
+                    SetLobbyDataDedup("customMap", selectedMap.metaData.displayName);
                 }
 
-                if (InstantActionMaps.instance.mapDropdown.value == customMapOptionIndex)
+                // For SpecOps.
+                if (menu.selectedGameMode != null && menu.selectedGameMode.legacyType == GameModeType.SpecOps)
                 {
-                    SetLobbyDataDedup("customMap", entries[customMapOptionIndex].metaData.displayName);
+                    SetLobbyDataDedup("team", playerTeamDD.value.ToString());
                 }
 
                 for (int i = 0; i < 2; i++)
@@ -706,251 +714,188 @@ namespace RavenM
                     var teamInfo = GameManager.instance.gameInfo.team[i];
 
                     var weapons = new List<int>();
-                    foreach (var weapon in teamInfo.availableWeapons)
+                    foreach (var weapon in teamInfo.availableWeapons.All())
                     {
                         weapons.Add(weapon.nameHash);
                     }
-                    string weaponString = string.Join(",", weapons.ToArray());
-                    SetLobbyDataDedup(i + "weapons", weaponString);
+                    SetLobbyDataDedup(i + "weapons", string.Join(",", weapons.ToArray()));
 
-                    foreach (var vehiclePrefab in teamInfo.vehiclePrefab)
+                    foreach (VehicleSpawner.VehicleSpawnType type in Enum.GetValues(typeof(VehicleSpawner.VehicleSpawnType)))
                     {
-                        var type = vehiclePrefab.Key;
-                        var prefab = vehiclePrefab.Value;
+                        var vehicleInfo = teamInfo.vehicleSlot[type].All().FirstOrDefault();
+                        var prefab = vehicleInfo != null ? vehicleInfo.prefab : null;
 
-                        bool isDefault = true; // Default vehicle.
+                        bool isDefault = true;
                         int idx = Array.IndexOf(ActorManager.instance.defaultVehiclePrefabs, prefab);
-
-                        if (idx == -1)
+                        if (idx == -1 && prefab != null)
                         {
                             isDefault = false;
                             idx = sortedModdedVehicles.IndexOf(prefab);
                         }
-
                         SetLobbyDataDedup(i + "vehicle_" + type, prefab == null ? "NULL" : isDefault + "," + idx);
                     }
 
-                    foreach (var turretPrefab in teamInfo.turretPrefab)
+                    foreach (TurretSpawner.TurretSpawnType type in Enum.GetValues(typeof(TurretSpawner.TurretSpawnType)))
                     {
-                        var type = turretPrefab.Key;
-                        var prefab = turretPrefab.Value;
+                        var turretInfo = teamInfo.turretSlot[type].All().FirstOrDefault();
+                        var prefab = turretInfo != null ? turretInfo.prefab : null;
 
-                        bool isDefault = true; // Default turret.
+                        bool isDefault = true;
                         int idx = Array.IndexOf(ActorManager.instance.defaultTurretPrefabs, prefab);
-
-                        if (idx == -1)
+                        if (idx == -1 && prefab != null)
                         {
                             isDefault = false;
                             var moddedTurrets = ModManager.AllTurretPrefabs().ToList();
                             moddedTurrets.Sort((x, y) => x.name.CompareTo(y.name));
                             idx = moddedTurrets.IndexOf(prefab);
                         }
-
                         SetLobbyDataDedup(i + "turret_" + type, prefab == null ? "NULL" : isDefault + "," + idx);
                     }
 
-                    SetLobbyDataDedup(i + "skin", InstantActionMaps.instance.skinDropdowns[i].value.ToString());
+                    SetLobbyDataDedup(i + "skin", teamInfo.skin != null ? teamInfo.skin.name : "DEFAULT");
                 }
 
                 var enabledMutators = new List<int>();
                 ModManager.instance.loadedMutators.Sort((x, y) => x.name.CompareTo(y.name));
-
                 for (int i = 0; i < ModManager.instance.loadedMutators.Count; i++)
                 {
                     var mutator = ModManager.instance.loadedMutators.ElementAt(i);
-
-                    if (!GameManager.instance.gameInfo.activeMutators.Contains(mutator))
-                        continue;
-
-                    int id = i;
-
-                    enabledMutators.Add(id);
-
-                    var serializedMutators = new JSONArray();
-                    foreach (var item in mutator.configuration.GetAllFields())
-                    {
-                        JSONNode node = new JSONString(item.SerializeValue());
-                        serializedMutators.Add(node);
-                    }
-                    
-                    SetLobbyDataDedup(id + "config", serializedMutators.ToString());
+                    if (GameManager.instance.gameInfo.activeMutators.Contains(mutator))
+                        enabledMutators.Add(i);
                 }
                 SetLobbyDataDedup("mutators", string.Join(",", enabledMutators.ToArray()));
             }
             else if (SteamMatchmaking.GetLobbyMemberData(ActualLobbyID, SteamUser.GetSteamID(), "loaded") == "yes")
             {
-                InstantActionMaps.instance.gameModeDropdown.value = int.Parse(SteamMatchmaking.GetLobbyData(ActualLobbyID, "gameMode"));
-                InstantActionMaps.instance.nightToggle.isOn = bool.Parse(SteamMatchmaking.GetLobbyData(ActualLobbyID, "nightMode"));
-                InstantActionMaps.instance.playerHasAllWeaponsToggle.isOn = bool.Parse(SteamMatchmaking.GetLobbyData(ActualLobbyID, "playerHasAllWeapons"));
-                InstantActionMaps.instance.reverseToggle.isOn = bool.Parse(SteamMatchmaking.GetLobbyData(ActualLobbyID, "reverseMode"));
-                InstantActionMaps.instance.configFlagsToggle.isOn = false;
-                InstantActionMaps.instance.botNumberField.text = SteamMatchmaking.GetLobbyData(ActualLobbyID, "botNumberField");
-                InstantActionMaps.instance.balanceSlider.value = float.Parse(SteamMatchmaking.GetLobbyData(ActualLobbyID, "balance"), CultureInfo.InvariantCulture);
-                InstantActionMaps.instance.respawnTimeField.text = SteamMatchmaking.GetLobbyData(ActualLobbyID, "respawnTime");
-                InstantActionMaps.instance.gameLengthDropdown.value = int.Parse(SteamMatchmaking.GetLobbyData(ActualLobbyID, "gameLength"));
-                // For SpecOps.
-                if (InstantActionMaps.instance.gameModeDropdown.value == 1)
+                string targetModeName = SteamMatchmaking.GetLobbyData(ActualLobbyID, "gameMode");
+                if (!string.IsNullOrEmpty(targetModeName) && (menu.selectedGameMode == null || menu.selectedGameMode.name != targetModeName))
                 {
-                    InstantActionMaps.instance.teamDropdown.value = int.Parse(SteamMatchmaking.GetLobbyData(ActualLobbyID, "team"));
+                    var mode = GameManager.GetBuiltInGameModeByName(targetModeName);
+                    if (mode != null) menu.SetGameMode(mode, resetConfiguration: false);
                 }
 
-                bool doubleCheck = false; //fix for entering into the wrong map with midgame joining
+                if (bool.TryParse(SteamMatchmaking.GetLobbyData(ActualLobbyID, "nightMode"), out bool isNight) && nightToggle.isOn != isNight)
+                {
+                    nightToggle.isOn = isNight;
+                    menu.ToggleNight(isNight);
+                }
+
+                configFlagsToggle.isOn = false;
+                botAmountEagleIF.text = SteamMatchmaking.GetLobbyData(ActualLobbyID, "botEagle");
+                botAmountRavenIF.text = SteamMatchmaking.GetLobbyData(ActualLobbyID, "botRaven");
+                respawnTimeIF.text = SteamMatchmaking.GetLobbyData(ActualLobbyID, "respawnTime");
+                if (int.TryParse(SteamMatchmaking.GetLobbyData(ActualLobbyID, "gameLength"), out int gLen))
+                    gameLengthDD.value = gLen;
+
+                if (menu.selectedGameMode != null && menu.selectedGameMode.legacyType == GameModeType.SpecOps)
+                {
+                    if (int.TryParse(SteamMatchmaking.GetLobbyData(ActualLobbyID, "team"), out int specTeam))
+                        playerTeamDD.value = specTeam;
+                }
 
                 if (instance.LoadedServerMods)
                 {
-                    int givenEntry = int.Parse(SteamMatchmaking.GetLobbyData(ActualLobbyID, "loadedLevelEntry"));
-
-                    if (givenEntry == customMapOptionIndex)
+                    string targetScene = SteamMatchmaking.GetLobbyData(ActualLobbyID, "mapScene");
+                    var currentMap = (MapEntryData)selectedMapField.GetValue(menu);
+                    if (!string.IsNullOrEmpty(targetScene) && (currentMap == null || currentMap.sceneName != targetScene))
                     {
-                        string mapName = SteamMatchmaking.GetLobbyData(ActualLobbyID, "customMap");
-
-                        if (InstantActionMaps.instance.mapDropdown.value != customMapOptionIndex || entries[customMapOptionIndex].metaData.displayName != mapName)
-                        {
-                            foreach (Transform item in InstantActionMaps.instance.customMapsBrowser.contentPanel) 
-                            {
-                                var entry = item.gameObject.GetComponent<CustomMapEntry>();
-                                if (entry.entry.metaData.displayName == mapName)
-                                {
-                                    entry.Select();
-                                }
-                            }
-                            doubleCheck = true; //just to be safe
-                        }
-                    }
-                    else
-                    {
-                        InstantActionMaps.instance.mapDropdown.value = givenEntry;
+                        var foundMap = ModManager.instance.builtInMapEntries.FirstOrDefault(m => m.sceneName == targetScene)
+                            ?? ModManager.instance.mods.SelectMany(m => m.mapEntries.Values).FirstOrDefault(m => m.sceneName == targetScene);
+                        if (foundMap != null) menu.SelectMap(foundMap);
                     }
                 }
-
 
                 for (int i = 0; i < 2; i++)
                 {
                     var teamInfo = GameManager.instance.gameInfo.team[i];
 
-                    teamInfo.availableWeapons.Clear();
+                    teamInfo.ClearWeaponEntries();
                     string[] weapons = SteamMatchmaking.GetLobbyData(ActualLobbyID, i + "weapons").Split(',');
                     foreach (string weapon_str in weapons)
                     {
-                        if (weapon_str == string.Empty)
-                            continue;
-                        int hash = int.Parse(weapon_str);
-                        var weapon = NetActorController.GetWeaponEntryByHash(hash);
-                        teamInfo.availableWeapons.Add(weapon);
+                        if (string.IsNullOrEmpty(weapon_str)) continue;
+                        var weapon = NetActorController.GetWeaponEntryByHash(int.Parse(weapon_str));
+                        if (weapon != null) teamInfo.AddWeaponEntry(weapon);
                     }
 
                     bool changedVehicles = false;
-                    foreach (var vehicleType in (VehicleSpawner.VehicleSpawnType[])Enum.GetValues(typeof(VehicleSpawner.VehicleSpawnType)))
+                    foreach (VehicleSpawner.VehicleSpawnType type in Enum.GetValues(typeof(VehicleSpawner.VehicleSpawnType)))
                     {
-                        var type = vehicleType;
-                        var prefab = teamInfo.vehiclePrefab[type];
-
+                        var oldInfo = teamInfo.vehicleSlot[type].All().FirstOrDefault();
                         var targetPrefab = SteamMatchmaking.GetLobbyData(ActualLobbyID, i + "vehicle_" + type);
 
                         GameObject newPrefab = null;
-                        if (targetPrefab != "NULL")
+                        if (!string.IsNullOrEmpty(targetPrefab) && targetPrefab != "NULL")
                         {
                             string[] args = targetPrefab.Split(',');
                             bool isDefault = bool.Parse(args[0]);
                             int idx = int.Parse(args[1]);
-
-                            if (isDefault)
-                            {
-                                newPrefab = ActorManager.instance.defaultVehiclePrefabs[idx];
-                            }
-                            else
-                            {    
-                                newPrefab = sortedModdedVehicles[idx];
-                            }
+                            newPrefab = isDefault ? ActorManager.instance.defaultVehiclePrefabs[idx] : sortedModdedVehicles[idx];
                         }
 
-                        if (prefab != newPrefab)
+                        var newInfo = newPrefab != null ? VehicleInfo.GetFromPrefab(newPrefab) : null;
+                        if (oldInfo != newInfo)
+                        {
                             changedVehicles = true;
-
-                        teamInfo.vehiclePrefab[type] = newPrefab;
+                            teamInfo.vehicleSlot[type].ClearEntries();
+                            if (newInfo != null) teamInfo.AddVehicle(type, RarityTier.Common, newInfo);
+                        }
                     }
 
                     bool changedTurrets = false;
-                    foreach (var turretType in (TurretSpawner.TurretSpawnType[])Enum.GetValues(typeof(TurretSpawner.TurretSpawnType)))
+                    foreach (TurretSpawner.TurretSpawnType type in Enum.GetValues(typeof(TurretSpawner.TurretSpawnType)))
                     {
-                        var type = turretType;
-                        var prefab = teamInfo.turretPrefab[type];
-
+                        var oldInfo = teamInfo.turretSlot[type].All().FirstOrDefault();
                         var targetPrefab = SteamMatchmaking.GetLobbyData(ActualLobbyID, i + "turret_" + type);
 
                         GameObject newPrefab = null;
-                        if (targetPrefab != "NULL")
+                        if (!string.IsNullOrEmpty(targetPrefab) && targetPrefab != "NULL")
                         {
                             string[] args = targetPrefab.Split(',');
                             bool isDefault = bool.Parse(args[0]);
                             int idx = int.Parse(args[1]);
-
                             if (isDefault)
-                            {
                                 newPrefab = ActorManager.instance.defaultTurretPrefabs[idx];
-                            }
                             else
                             {
                                 var moddedTurrets = ModManager.AllTurretPrefabs().ToList();
+                                moddedTurrets.Sort((x, y) => x.name.CompareTo(y.name));
                                 newPrefab = moddedTurrets[idx];
                             }
                         }
 
-                        if (prefab != newPrefab)
+                        var newInfo = newPrefab != null ? VehicleInfo.GetFromPrefab(newPrefab) : null;
+                        if (oldInfo != newInfo)
+                        {
                             changedTurrets = true;
+                            teamInfo.turretSlot[type].ClearEntries();
+                            if (newInfo != null) teamInfo.AddTurret(type, RarityTier.Common, newInfo);
+                        }
+                    }
 
-                        teamInfo.turretPrefab[type] = newPrefab;
+                    string targetSkin = SteamMatchmaking.GetLobbyData(ActualLobbyID, i + "skin");
+                    ActorSkin newSkin = (string.IsNullOrEmpty(targetSkin) || targetSkin == "DEFAULT")
+                        ? null
+                        : ModManager.instance.actorSkins.FirstOrDefault(s => s.name == targetSkin);
+                    if (teamInfo.skin != newSkin)
+                    {
+                        teamInfo.skin = newSkin;
+                        changedVehicles = true;
                     }
 
                     if (changedVehicles || changedTurrets)
                         GamePreview.UpdatePreview();
-
-                    InstantActionMaps.instance.skinDropdowns[i].value = int.Parse(SteamMatchmaking.GetLobbyData(ActualLobbyID, i + "skin"));
                 }
 
-                string[] enabledMutators = SteamMatchmaking.GetLobbyData(LobbySystem.instance.ActualLobbyID, "mutators").Split(',');
+                string[] enabledMutators = SteamMatchmaking.GetLobbyData(ActualLobbyID, "mutators").Split(',');
                 GameManager.instance.gameInfo.activeMutators.Clear();
                 foreach (var mutatorStr in enabledMutators)
                 {
-                    if (mutatorStr == string.Empty)
-                        continue;
-
+                    if (string.IsNullOrEmpty(mutatorStr)) continue;
                     int id = int.Parse(mutatorStr);
-
-                    for (int mutatorIndex = 0; mutatorIndex < ModManager.instance.loadedMutators.Count; mutatorIndex++)
-                    {
-                        var mutator = ModManager.instance.loadedMutators.ElementAt(mutatorIndex);
-
-                        if (id == mutatorIndex)
-                        {
-                            GameManager.instance.gameInfo.activeMutators.Add(mutator);
-
-                            string configStr = SteamMatchmaking.GetLobbyData(LobbySystem.instance.ActualLobbyID, mutatorIndex + "config");
-
-                            JSONArray jsonConfig = JSON.Parse(configStr).AsArray;
-                            List<string> configList = new List<string>();
-
-                            foreach (var configItem in jsonConfig)
-                            {
-                                configList.Add((string)configItem.Value);
-                            }
-
-                            string[] config = configList.ToArray();
-
-                            for (int i = 0; i < mutator.configuration.GetAllFields().Count(); i++)
-                            {
-                                var item = mutator.configuration.GetAllFields().ElementAt(i);
-                                if (item.SerializeValue() != "")
-                                {
-                                    item?.DeserializeValue(config[i]);
-                                }
-                            }
-                        }
-                    }
+                    if (id >= 0 && id < ModManager.instance.loadedMutators.Count)
+                        GameManager.instance.gameInfo.activeMutators.Add(ModManager.instance.loadedMutators[id]);
                 }
-
-                if (doubleCheck)
-                    return;
 
                 if (SteamMatchmaking.GetLobbyData(ActualLobbyID, "started") == "yes")
                 {
@@ -961,7 +906,7 @@ namespace RavenM
 
         private void OnGUI()
         {
-            if (GameManager.instance == null || (GameManager.IsIngame() && LoadoutUi.instance != null && LoadoutUi.HasBeenClosed()))
+            if (GameManager.instance == null || (GameManager.IsIngame(out _) && LoadoutUi.instance != null && LoadoutUi.HasBeenClosed()))
                 return;
 
             var menu_page = (int)typeof(MainMenu).GetField("page", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(MainMenu.instance);
@@ -1030,7 +975,7 @@ namespace RavenM
                 if (GUILayout.Button("<color=green>CONTINUE</color>")) {
                     HasCommittedToStart = true;
                     IntentionToStart = false;
-                    InstantActionMaps.instance.StartGame();
+                    InstantActionConfigMenu.instance.StartGame();
                 }
                 if (GUILayout.Button("ABORT")) {
                     IntentionToStart = false;
