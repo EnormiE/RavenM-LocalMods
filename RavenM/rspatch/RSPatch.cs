@@ -119,31 +119,24 @@ namespace RavenM.RSPatch
             Plugin.logger.LogInfo("Added RavenscriptEventsManagerPatch to " + __instance.gameObject.name);
         }
     }
-    [HarmonyPatch(typeof(ModManager),nameof(ModManager.FinalizeLoadedModContent))]
+    [HarmonyPatch(typeof(ModManager), nameof(ModManager.FinalizeLoadedModContent))]
     public class RSPatchMutatorToBuildIn
     {
         static bool Prefix(ModManager __instance)
         {
             if (Plugin.addToBuiltInMutators)
             {
-                foreach (MutatorEntry entry in __instance.loadedMutators)
+                foreach (var entry in __instance.loadedMutators)
                 {
                     if (!__instance.builtInMutators.Contains(entry))
                     {
                         __instance.builtInMutators.Add(entry);
                     }
                 }
-                foreach (WeaponManager.WeaponEntry weaponEntry in WeaponManager.instance.allWeapons)
-                {
-                    if (weaponEntry.sourceMod != ModInformation.OfficialContent)
-                    {
-                        WeaponManager.instance.weapons.Add(weaponEntry);
-                    }
-                }
             }
             return true;
         }
-    }
+    }    
     public class RSPatch
     {
         public static HashSet<int> OwnedObjects = new HashSet<int>();

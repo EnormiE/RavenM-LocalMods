@@ -12,7 +12,7 @@ namespace RavenM.RSPatch.Wrapper
 {
     public static class WLobby
     {
-        private static Dictionary<string,GameObject> networkGameObjects = new Dictionary<string, GameObject>();
+        private static Dictionary<string, GameObject> networkGameObjects = new Dictionary<string, GameObject>();
         public static bool setupVehicles = false;
         [Getter]
         public static string[] GetLobbyMembers()
@@ -39,7 +39,7 @@ namespace RavenM.RSPatch.Wrapper
             }
             string input = $"<b>Server</b> <color=#{ColorUtility.ToHtmlStringRGB(color)}>{message}</color>";
             ChatManager.instance.PushChatMessage(null, input, true, -1);
-            
+
             using MemoryStream memoryStream = new MemoryStream();
             var chatPacket = new ChatPacket
             {
@@ -79,7 +79,7 @@ namespace RavenM.RSPatch.Wrapper
         {
             string[] hashes = hash.Split(',');
             List<GameObject> tempList = new List<GameObject>();
-            foreach(KeyValuePair<string, GameObject> pair in networkGameObjects)
+            foreach (KeyValuePair<string, GameObject> pair in networkGameObjects)
             {
                 tempList.Add(pair.Value);
             }
@@ -91,7 +91,8 @@ namespace RavenM.RSPatch.Wrapper
                     Plugin.logger.LogInfo("Hash for " + hashes[i] + " and GO " + tempList[i].name);
                     networkGameObjects.Add(hashes[i], tempList[i]);
                 }
-            }catch(IndexOutOfRangeException exception)
+            }
+            catch (IndexOutOfRangeException exception)
             {
                 Plugin.logger.LogError("IndexOutOfRangeException in RefreshHashes(): " + exception.Message);
             }
@@ -110,7 +111,7 @@ namespace RavenM.RSPatch.Wrapper
             {
                 hashes += pair.Key + ",";
             }
-            if(hashes.Length <= 0)
+            if (hashes.Length <= 0)
             {
                 Plugin.logger.LogInfo("No NetworkGameObjectsHashes Packet send!");
                 return;
@@ -119,7 +120,7 @@ namespace RavenM.RSPatch.Wrapper
             using MemoryStream memoryStream = new MemoryStream();
             NetworkGameObjectsHashesPacket networkGameObjectsHashesPacket = new NetworkGameObjectsHashesPacket
             {
-                Id = IngameNetManager.instance.RandomGen.Next(0,65565),
+                Id = IngameNetManager.instance.RandomGen.Next(0, 65565),
                 NetworkGameObjectHashes = hashes
             };
             using (var writer = new ProtocolWriter(memoryStream))
@@ -142,7 +143,7 @@ namespace RavenM.RSPatch.Wrapper
         {
             Plugin.logger.LogInfo("GetNetworkPrefabHash() " + guid);
             GameObject result = networkGameObjects[guid];
-            if(result == null)
+            if (result == null)
             {
                 Plugin.logger.LogError("The GameObject with GUID " + guid + " could not be found.");
                 return null;
@@ -156,13 +157,13 @@ namespace RavenM.RSPatch.Wrapper
             string output = "null";
             foreach (KeyValuePair<string, GameObject> kvp in networkGameObjects)
             {
-                if(kvp.Value == prefab)
+                if (kvp.Value == prefab)
                 {
                     output = kvp.Key;
                     break;
                 }
             }
-            if(output == "null")
+            if (output == "null")
             {
                 Plugin.logger.LogError("GetNetworkPrefabByValue no value found in dictionary for prefab name " + prefab.name);
             }
@@ -170,10 +171,15 @@ namespace RavenM.RSPatch.Wrapper
         }
         public static void AddVehiclesToNetworkPrefab()
         {
-            foreach (VehicleSpawner.VehicleSpawnType vehicleType in VehicleSpawner.ALL_VEHICLE_TYPES) {
-            
-                GameObject vehiclePrefab = VehicleSpawner.GetPrefab(0, vehicleType);
-                networkGameObjects.Add(vehiclePrefab.GetHashCode().ToString(), vehiclePrefab);
+            foreach (VehicleSpawner.VehicleSpawnType vehicleType in VehicleSpawner.ALL_VEHICLE_TYPES)
+            {
+                foreach (var vehicleInfo in GameManager.instance.gameInfo.team[0].vehicleSlot[vehicleType].All())
+                {
+                    if (vehicleInfo != null && vehicleInfo.prefab != null)
+                    {
+                        networkGameObjects[vehicleInfo.prefab.GetHashCode().ToString()] = vehicleInfo.prefab;
+                    }
+                }
             }
             setupVehicles = true;
         }
